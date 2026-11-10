@@ -2,7 +2,7 @@
 -- Baukoordination – Daten 50: Terminplan Heizungsersatz Niederhasli
 --
 -- Übernimmt den Balkenplan "Terminplan Heizungsersatz — Gewerbestrasse 14,
--- 8155 Niederhasli" (Stand 09.11.2026) in die App:
+-- 8155 Niederhasli" (Stand 09.11.2026) in das Projekt TONGYI PILOT:
 --
 --   * Zeitachse wie im Plan: 09.11.2026 bis 11.12.2026 (KW 46 bis KW 50)
 --   * alle 14 Arbeitspakete mit ihren Original-Daten
@@ -10,8 +10,10 @@
 --     Plan, und so sieht man auf der Baustelle sofort, wer wann dran ist
 --   * die Farben aus der Legende: Heizung rot, Elektro gelb, Baumeister
 --     braun, Gebäudeautomation violett, Inbetriebnahme blau, Puffer orange
---   * die fünf Meilensteine als eintägige schwarze Balken – einen eigenen
---     Meilenstein-Typ kennt der Terminplan nicht
+--
+-- Die fünf Meilensteine stehen als gewöhnliche eintägige Arbeiten im Plan,
+-- schwarz wie im Original. Ihre Zusätze ("Start 07.30 Uhr", "fixiert",
+-- "Ziel: 3 Wochen") stehen in der Bezeichnung, damit nichts verlorengeht.
 --
 -- Was im Plan über zwei oder drei Wochen in mehreren Stücken gezeichnet ist
 -- (Hydraulik, Elektro), steht hier als EIN Arbeitspaket von Anfang bis Ende.
@@ -21,16 +23,19 @@
 -- Namen aus der Spalte [Verantwortlich] stehen als Gewerk daneben, damit
 -- nichts verlorengeht, bevor die Zuordnung von Hand gemacht ist.
 --
--- Im Supabase SQL-Editor ausführen.
+-- DER BESTEHENDE TERMINPLAN DIESES PROJEKTS WIRD ERSETZT. So abgemacht.
+-- Das Skript sagt vorher, wie viele Arbeiten es entfernt.
+--
+-- Im Supabase SQL-Editor ausführen. Darf mehrfach laufen: Der Terminplan
+-- wird jedes Mal frisch aufgebaut.
 -- Voraussetzung: 0006 und 0008 sind eingespielt (schedule_tasks + owner).
 -- =============================================================================
 
 do $$
 declare
-  -- Auf true setzen, wenn ein bereits bestehender Terminplan dieses Projekts
-  -- ersetzt werden soll. Standard false: Das Skript rührt nichts an, was
-  -- jemand von Hand erfasst hat, und sagt stattdessen Bescheid.
-  v_ersetzen boolean := false;
+  -- Das Projekt, in das der Plan gehört. Heisst es einmal anders, hier
+  -- ändern – und nur hier.
+  v_projektname text := 'TONGYI PILOT';
 
   v_projekt  uuid;
   v_owner    text;
@@ -43,61 +48,43 @@ begin
   -- SPERRE: Es muss genau eines passen. Eine frühere Fassung eines solchen
   -- Skripts nahm mit "order by created_at limit 1" einfach das älteste
   -- Ergebnis – und genau so ist bei Tägerwilen der Terminplan des falschen
-  -- Projekts gelöscht worden. In Niederhasli gibt es mehr als ein Projekt
-  -- (Abrechnungsmodell), deshalb genügt der Ortsname hier nicht.
+  -- Projekts gelöscht worden. Gesucht wird deshalb über den genauen Namen
+  -- und nicht über den Ort: In Niederhasli liegt mehr als ein Projekt.
   select count(*), string_agg(name, ' | ' order by name)
     into v_treffer, v_liste
     from public.projects
-   where (
-           name ilike '%niederhasli%'
-           and (
-                 name ilike '%wärmepump%' or name ilike '%waermepump%'
-              or name ilike '%pilot%'     or name ilike '%heizung%'
-           )
-         )
-      or ort ilike '%gewerbestrasse 14%';
+   where lower(trim(name)) = lower(trim(v_projektname));
+
+  if v_treffer = 0 then
+    select string_agg(name, ' | ' order by name) into v_liste from public.projects;
+    raise exception
+      'Abbruch: Kein Projekt heisst „%". Es wurde nichts geändert. Vorhanden sind: %',
+      v_projektname, coalesce(v_liste, '(keine)');
+  end if;
 
   if v_treffer > 1 then
-    select string_agg(name || ' (' || coalesce(ort, 'ohne Ort') || ')', ' | ' order by name)
-      into v_liste
-      from public.projects
-     where name ilike '%niederhasli%' or ort ilike '%niederhasli%';
-
     raise exception
-      'Abbruch: % Projekte passen. Es wurde nichts geändert. Projekte in Niederhasli: %. Bitte den genauen Namen in dieses Skript eintragen.',
-      v_treffer, v_liste;
+      'Abbruch: % Projekte heissen „%". Es wurde nichts geändert.',
+      v_treffer, v_projektname;
   end if;
 
   select id into v_projekt
     from public.projects
-   where (
-           name ilike '%niederhasli%'
-           and (
-                 name ilike '%wärmepump%' or name ilike '%waermepump%'
-              or name ilike '%pilot%'     or name ilike '%heizung%'
-           )
-         )
-      or ort ilike '%gewerbestrasse 14%';
+   where lower(trim(name)) = lower(trim(v_projektname));
 
-  if v_projekt is null then
-    insert into public.projects (name, ort)
-    values ('Niederhasli – Pilot Wärmepumpe', 'Gewerbestrasse 14, 8155 Niederhasli')
-    returning id into v_projekt;
-    raise notice 'Projekt „Niederhasli – Pilot Wärmepumpe" neu angelegt.';
-  else
-    raise notice 'Bestehendes Projekt verwendet: %', v_projekt;
-  end if;
+  raise notice 'Projekt gefunden: % (%)', v_projektname, v_projekt;
 
-  -- --- Bestehenden Terminplan schützen --------------------------------------
+  -- --- Bestehenden Terminplan ersetzen --------------------------------------
   select count(*) into v_bestand
     from public.schedule_tasks where project_id = v_projekt;
 
-  if v_bestand > 0 and not v_ersetzen then
-    raise exception
-      'Abbruch: Im Terminplan dieses Projekts stehen bereits % Arbeiten. Es wurde nichts geändert. Sollen sie ersetzt werden, oben v_ersetzen auf true setzen und erneut ausführen.',
-      v_bestand;
+  if v_bestand > 0 then
+    raise notice 'Bisheriger Terminplan: % Arbeiten werden ersetzt.', v_bestand;
   end if;
 
+  -- Die Rückmeldungen der Lieferanten hängen an den Arbeiten und gehen mit
+  -- ihnen weg – das ist beim Ersetzen eines ganzen Plans richtig so, aber es
+  -- soll niemanden überraschen.
   delete from public.schedule_tasks where project_id = v_projekt;
 
   -- --- Zuständiger -----------------------------------------------------------
@@ -170,9 +157,8 @@ begin
 end $$;
 
 -- Kontrolle: Was steht jetzt im Plan?
---   select t.responsible, t.label, t.start_date, t.end_date, t.color
+--   select t.order_index, t.responsible, t.label, t.start_date, t.end_date, t.color
 --     from public.schedule_tasks t
 --     join public.projects p on p.id = t.project_id
---    where p.name ilike '%niederhasli%'
---      and p.name not ilike '%abrechnung%'
+--    where lower(trim(p.name)) = 'tongyi pilot'
 --    order by t.order_index;
