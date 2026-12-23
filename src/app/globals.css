@@ -6441,3 +6441,180 @@ button:disabled {
     display: none;
   }
 }
+
+/* --- Passwörter und Zugänge ------------------------------------------------ */
+/* Die Zugänge zu den Anlagen: Loxone, Wechselrichter-Portal, Router. Das
+   Register sieht nur, wer dafür freigegeben ist. */
+.zugang-warnung {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+.zugang-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.zugang-karte {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.zugang-karte.bearbeitet {
+  border-color: var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.zugang-kopf {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.zugang-titel {
+  flex: 1;
+  min-width: 0;
+  font-size: 14.5px;
+}
+
+/* Die Werkzeuge stehen blass da und treten beim Darüberfahren hervor –
+   dieselbe Regel wie bei den Projektgruppen. */
+.zugang-werkzeuge {
+  display: flex;
+  gap: 2px;
+  opacity: 0.45;
+  transition: opacity 0.12s;
+}
+
+.zugang-karte:hover .zugang-werkzeuge {
+  opacity: 1;
+}
+
+.zugang-zeile {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 13px;
+}
+
+.zugang-name {
+  width: 74px;
+  flex-shrink: 0;
+  color: var(--ink-soft);
+  font-size: 11.5px;
+}
+
+/* Als Schreibmaschinenschrift: Bei einem Passwort zählt jedes Zeichen, und
+   l, I und 1 sind nur dort auseinanderzuhalten. */
+.zugang-wert {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 13px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  word-break: break-all;
+}
+
+.zugang-wert.link {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.zugang-wert.link:hover {
+  text-decoration: underline;
+}
+
+.zugang-klein {
+  border: none;
+  background: none;
+  padding: 2px 4px;
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.zugang-klein:hover {
+  color: var(--accent);
+}
+
+.zugang-notiz {
+  margin-top: 6px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  white-space: pre-wrap;
+}
+
+.zugang-fuss {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+.zugang-feld {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.zugang-feld:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.zugang-paar {
+  display: flex;
+  gap: 8px;
+}
+
+.zugang-paar .zugang-feld {
+  flex: 1;
+  min-width: 0;
+}
+
+.zugang-knoepfe {
+  display: flex;
+  gap: 8px;
+}
+
+.zugang-freigabe {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+/* --- Zugänge auf dem Handy ------------------------------------------------- */
+@media (max-width: 760px) {
+  .zugang-paar {
+    flex-direction: column;
+  }
+
+  .zugang-name {
+    width: 100%;
+  }
+
+  .zugang-zeile {
+    padding: 5px 0;
+    border-bottom: 1px solid var(--line);
+  }
+}

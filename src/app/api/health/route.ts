@@ -450,6 +450,33 @@ export async function GET() {
             (freigaben.data ?? []) as unknown as Array<{ zeiterfassung: boolean | null }>
           ).filter((z) => z.zeiterfassung).length;
 
+      const [zugangTabelle, zugangFrei] = await Promise.all([
+        db.from('project_zugaenge').select('id, project_id').limit(500),
+        db.from('project_access').select('supplier_id, zugaenge').limit(500),
+      ]);
+
+      const duerfenSehen = zugangFrei.error
+        ? 0
+        : (
+            (zugangFrei.data ?? []) as unknown as Array<{ zugaenge: boolean | null }>
+          ).filter((z) => z.zugaenge).length;
+
+      report.migration_0051 = {
+        zugaenge: !zugangTabelle.error && !zugangFrei.error,
+        hinterlegte_zugaenge: zugangTabelle.error
+          ? undefined
+          : (zugangTabelle.data ?? []).length,
+        freigegebene_personen: zugangFrei.error ? undefined : duerfenSehen,
+        hinweis:
+          zugangTabelle.error || zugangFrei.error
+            ? 'Migration 0051 fehlt. Das Register "Passwörter & Zugänge" ist da, '
+              + 'laesst sich aber weder freigeben noch benutzen.'
+            : duerfenSehen === 0
+              ? 'Ausser uns sieht niemand die Zugaenge. Freigabe im Projekt '
+                + 'unten im Register "Passwörter & Zugänge".'
+              : undefined,
+      };
+
       report.migration_0048 = {
         zeiterfassung: !zeiten.error && !freigaben.error,
         freigegebene_firmen: freigaben.error ? undefined : darfErfassen,

@@ -428,6 +428,14 @@ export type ProjectDetail = {
   /** Balkenplan des Projekts. */
   schedule: ScheduleTask[];
   /**
+   * Wer in diesem Projekt die Passwörter und Zugänge sehen darf.
+   *
+   * Entscheidet, ob das Register überhaupt erscheint. Wer nicht darin steht,
+   * sieht es nicht – nicht ausgegraut, sondern gar nicht. Leer, solange
+   * Migration 0051 fehlt.
+   */
+  zugaenge: string[];
+  /**
    * Wer in diesem Projekt Zeit erfassen darf.
    *
    * Leer, solange Migration 0048 fehlt. Für einen Lieferanten steht hier
@@ -435,6 +443,28 @@ export type ProjectDetail = {
    * geht ihn nichts an.
    */
   zeiterfassung: string[];
+};
+
+/**
+ * Ein Zugang zu einer Anlage: Loxone-Miniserver, Wechselrichter-Portal,
+ * Router, Zählerfernauslesung.
+ *
+ * Das Passwort steht lesbar darin. Wer diese Daten überhaupt zu sehen
+ * bekommt, entscheidet die Freigabe je Projekt und Person – nicht der
+ * Zugriff auf das Projekt.
+ */
+export type Zugang = {
+  id: string;
+  project_id: string;
+  titel: string;
+  benutzer: string | null;
+  passwort: string | null;
+  adresse: string | null;
+  notiz: string | null;
+  created_at: string;
+  created_by: string | null;
+  created_by_supplier_id: string | null;
+  edited_at: string | null;
 };
 
 /**

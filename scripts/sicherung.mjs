@@ -35,6 +35,15 @@ import { createClient } from '@supabase/supabase-js';
 import { mkdir, writeFile, readFile, readdir, rm } from 'node:fs/promises';
 import { dirname, join, resolve, extname } from 'node:path';
 
+/**
+ * Bewusst NICHT dabei: project_zugaenge.
+ *
+ * Darin stehen die Passwörter der Anlagen, lesbar. Die Sicherung landet in
+ * einem geteilten Dokumentenordner – dort haben sie nichts verloren. Wer sie
+ * braucht, holt sie im Register "Passwörter & Zugänge"; und geht die
+ * Datenbank verloren, sind Anlagenpasswörter das, was sich am leichtesten
+ * neu setzen lässt.
+ */
 const TABELLEN = [
   'access_audit', 'activity', 'activity_archiv', 'admin_seed', 'admins',
   'app_settings', 'comment_kudos', 'document_folders', 'file_comments',

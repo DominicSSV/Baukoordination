@@ -26,6 +26,7 @@ import MailTemplatesModal from '@/components/workspace/MailTemplatesModal';
 import ProjectInfoTab from '@/components/workspace/ProjectInfoTab';
 import NamensWechsel from '@/components/NamensWechsel';
 import TimeTab from '@/components/workspace/TimeTab';
+import AccessTab from '@/components/workspace/AccessTab';
 import MilestonesModal from '@/components/workspace/MilestonesModal';
 import SearchModal from '@/components/workspace/SearchModal';
 import Avatar from '@/components/Avatar';
@@ -43,6 +44,7 @@ export type TabKey =
   | 'dokumente'
   | 'dateien'
   | 'zeiterfassung'
+  | 'zugaenge'
   | 'aktivitaet';
 
 const REGISTER: TabKey[] = [
@@ -54,6 +56,7 @@ const REGISTER: TabKey[] = [
   'dokumente',
   'dateien',
   'zeiterfassung',
+  'zugaenge',
   'aktivitaet',
 ];
 
@@ -348,6 +351,19 @@ function WorkspaceInner({
    * Ohne Migration 0048 ist die Liste leer – dann sehen nur wir das Register,
    * und dort steht, was fehlt.
    */
+  /**
+   * Das Register "Passwörter & Zugänge" sieht nur, wer freigegeben ist.
+   *
+   * Wir immer – wir müssen ja freigeben können. Eine Person von aussen nur,
+   * wenn sie für dieses Projekt angekreuzt ist. Für alle anderen ist das
+   * Register nicht vorhanden: Eines, das beim Anklicken "keine Berechtigung"
+   * sagt, verrät immerhin, dass es hier Passwörter gibt.
+   */
+  const zugangSichtbar =
+    isAdmin ||
+    (session.kind === 'supplier' &&
+      (detail?.zugaenge ?? []).includes(session.supplierId));
+
   const zeitSichtbar =
     isAdmin ||
     (session.kind === 'supplier' &&
@@ -638,6 +654,15 @@ function WorkspaceInner({
                     Zeiterfassung
                   </button>
                 )}
+                {zugangSichtbar && (
+                  <button
+                    type="button"
+                    className={`tab-btn ${tab === 'zugaenge' ? 'active' : ''}`}
+                    onClick={() => setTab('zugaenge')}
+                  >
+                    Passwörter &amp; Zugänge
+                  </button>
+                )}
                 <button
                   type="button"
                   className={`tab-btn ${tab === 'aktivitaet' ? 'active' : ''}`}
@@ -704,6 +729,14 @@ function WorkspaceInner({
               )}
               {tab === 'zeiterfassung' && zeitSichtbar && (
                 <TimeTab
+                  detail={detail}
+                  session={session}
+                  isAdmin={isAdmin}
+                  reload={reload}
+                />
+              )}
+              {tab === 'zugaenge' && zugangSichtbar && (
+                <AccessTab
                   detail={detail}
                   session={session}
                   isAdmin={isAdmin}

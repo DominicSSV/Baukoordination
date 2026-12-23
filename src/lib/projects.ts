@@ -450,20 +450,43 @@ export async function loadProjectDetail(
    */
   const zeitRes = await serviceClient()
     .from('project_access')
-    .select('supplier_id, zeiterfassung')
+    .select('supplier_id, zeiterfassung, zugaenge')
     .eq('project_id', projectId);
 
-  const zeiterfassung = (
-    (zeitRes.error ? [] : (zeitRes.data ?? [])) as Array<{
-      supplier_id: string;
-      zeiterfassung: boolean | null;
-    }>
-  )
-    .filter((z) => z.zeiterfassung)
-    .map((z) => z.supplier_id)
-    .filter(
+  // Ohne Migration 0051 gibt es die Spalte zugaenge nicht – dann noch einmal
+  // ohne sie, damit die ganze Projektansicht nicht daran scheitert.
+  const zeitDaten = zeitRes.error
+    ? await serviceClient()
+        .from('project_access')
+        .select('supplier_id, zeiterfassung')
+        .eq('project_id', projectId)
+    : zeitRes;
+
+  const zeitZeilen = (zeitDaten.error ? [] : (zeitDaten.data ?? [])) as Array<{
+    supplier_id: string;
+    zeiterfassung: boolean | null;
+    zugaenge?: boolean | null;
+  }>;
+
+  /**
+   * Eine Freigabeliste auf das eindampfen, was der Anmeldende wissen darf.
+   *
+   * Wir sehen alle. Ein Lieferant höchstens die eigene Kennung – wer sonst
+   * noch im Stundenlohn arbeitet oder die Passwörter kennt, geht ihn nichts
+   * an.
+   */
+  const nurEigene = (ids: string[]) =>
+    ids.filter(
       (id) => isAdmin || (ctx.session.kind === 'supplier' && id === ctx.session.supplierId),
     );
+
+  const zeiterfassung = nurEigene(
+    zeitZeilen.filter((z) => z.zeiterfassung).map((z) => z.supplier_id),
+  );
+
+  const zugaenge = nurEigene(
+    zeitZeilen.filter((z) => z.zugaenge).map((z) => z.supplier_id),
+  );
 
   /**
    * Wer von uns dieses Projekt betreut.
@@ -651,6 +674,7 @@ export async function loadProjectDetail(
     activity: (activityRes.data ?? []) as ActivityEntry[],
     accessIds,
     zeiterfassung,
+    zugaenge,
     adminIds,
     suppliers,
     otherSuppliers,
