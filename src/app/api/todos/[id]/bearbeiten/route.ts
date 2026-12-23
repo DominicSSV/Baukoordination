@@ -86,6 +86,7 @@ export const GET = handler(async (_request: Request, { params }: Params) => {
 
   const dienst = serviceClient();
   const istAdmin = ctx.session.kind === 'admin';
+  const eigeneId = ctx.session.kind === 'supplier' ? ctx.session.supplierId : null;
 
   const [kommentare, adminRes, zugriff] = await Promise.all([
     ctx.db
@@ -94,11 +95,10 @@ export const GET = handler(async (_request: Request, { params }: Params) => {
       .eq('todo_id', id)
       .order('created_at', { ascending: true }),
     dienst.from('admins').select('user_id, name, firma, funktion, avatar_path'),
-    // Nur wir dürfen Lieferanten zuweisen – ein Lieferant bekommt die Liste
-    // der anderen Firmen am Projekt hier gar nicht erst zu sehen.
-    istAdmin
-      ? dienst.from('project_access').select('supplier_id').eq('project_id', projectId)
-      : Promise.resolve({ data: [], error: null }),
+    // Wir sehen alle Firmen am Projekt. Ein Lieferant bekommt gleich die
+    // ganze Liste, die danach auf seine eigene Firma eingekocht wird – die
+    // anderen Firmen verlassen diese Abfrage nicht.
+    dienst.from('project_access').select('supplier_id').eq('project_id', projectId),
   ]);
 
   const adminZeilen = (adminRes.error ? [] : (adminRes.data ?? [])) as Array<{
@@ -141,13 +141,34 @@ export const GET = handler(async (_request: Request, { params }: Params) => {
     avatar_url: a.avatar_path ? (bilder.get(a.avatar_path) ?? null) : null,
   }));
 
-  const suppliers = supplierZeilen.map((z) => ({
+  const alleFirmen = supplierZeilen.map((z) => ({
     id: z.id,
     name: z.name ?? '',
     firma: z.firma ?? '',
     gewerk: z.gewerk ?? '',
     avatar_url: z.avatar_path ? (bilder.get(z.avatar_path) ?? null) : null,
   })) as unknown as Supplier[];
+
+  /**
+   * Was zur Auswahl steht.
+   *
+   * Wir sehen alle Firmen am Projekt. Ein Lieferant sieht sich selbst und
+   * seine Kollegen – damit er eine Aufgabe für sich notieren kann, ohne sie
+   * uns auf den Tisch zu legen. Fremde Firmen bekommt er gar nicht erst zu
+   * sehen; dieselbe Regel erzwingt resolveAssignee noch einmal im Server.
+   */
+  const schluessel = (firma: string | null | undefined) =>
+    (firma ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+  const suppliers = istAdmin
+    ? alleFirmen
+    : (() => {
+        const ich = alleFirmen.find((s) => s.id === eigeneId);
+        const meine = schluessel(ich?.firma);
+        return alleFirmen.filter(
+          (s) => s.id === eigeneId || (meine !== '' && schluessel(s.firma) === meine),
+        );
+      })();
 
   const comments = (
     kommentare.error ? [] : (kommentare.data ?? [])

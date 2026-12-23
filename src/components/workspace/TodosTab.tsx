@@ -20,7 +20,12 @@ import WhatsAppButton from '@/components/workspace/WhatsAppButton';
 import { appLink, todoText, waNummer } from '@/lib/whatsapp';
 import Avatar from '@/components/Avatar';
 import DaumenKnopf from '@/components/workspace/DaumenKnopf';
-import { assigneePerson, findPerson, personLabel } from '@/lib/people';
+import {
+  assigneePerson,
+  findPerson,
+  firmenSchluessel,
+  personLabel,
+} from '@/lib/people';
 import type { ProjectDetail, SessionInfo, Todo } from '@/types';
 
 export default function TodosTab({
@@ -53,6 +58,31 @@ export default function TodosTab({
    * nichts, es zeigt nur hin.
    */
   const [leuchtet, setLeuchtet] = useState<string | null>(null);
+
+  /**
+   * Wem ein Lieferant eine Aufgabe geben darf: sich selbst und den Kollegen
+   * der eigenen Firma.
+   *
+   * Vorher stand hier eine leere Liste – ein Lieferant konnte eine Aufgabe nur
+   * UNS zuweisen. Wer auf der Baustelle merkte, dass er noch Kabel bestellen
+   * muss, legte die Aufgabe damit auf unseren Tisch, obwohl sie ihm gehört.
+   *
+   * Eine fremde Firma steht weiterhin nicht zur Wahl, und der Server prüft
+   * dasselbe noch einmal: Ein ausgeblendeter Name ist kein Schloss.
+   */
+  const zuweisbareLieferanten = useMemo(() => {
+    if (isAdmin) return detail.suppliers;
+    if (session.kind !== 'supplier') return [];
+
+    const ich = detail.suppliers.find((s) => s.id === session.supplierId);
+    const meineFirma = firmenSchluessel(ich?.firma);
+
+    return detail.suppliers.filter(
+      (s) =>
+        s.id === session.supplierId ||
+        (meineFirma !== '' && firmenSchluessel(s.firma) === meineFirma),
+    );
+  }, [isAdmin, session, detail.suppliers]);
 
   const [newText, setNewText] = useState('');
   const [newAssignees, setNewAssignees] = useState<string[]>([]);
@@ -545,7 +575,7 @@ export default function TodosTab({
                     value={editAssignees}
                     onChange={setEditAssignees}
                     admins={detail.admins}
-                    suppliers={isAdmin ? detail.suppliers : []}
+                    suppliers={zuweisbareLieferanten}
                     erlaubtIntern={!hasAdmins}
                   />
                   <label
@@ -970,7 +1000,7 @@ export default function TodosTab({
             value={newAssignees}
             onChange={setNewAssignees}
             admins={detail.admins}
-            suppliers={isAdmin ? detail.suppliers : []}
+            suppliers={zuweisbareLieferanten}
             erlaubtIntern={!hasAdmins}
           />
           <input

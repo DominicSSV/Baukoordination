@@ -10,7 +10,9 @@ import type { Session } from '@/lib/auth/session';
  *
  * Regeln:
  *   - an die Swiss Sustainable Ventures AG (allgemein oder eine Person): beide Seiten
- *   - an einen Lieferanten: nur der Bauherrenvertreter, und nur wenn dieser
+ *   - an sich selbst oder an einen Kollegen der eigenen Firma: auch ein
+ *     Lieferant – wer eine Aufgabe für sich notiert, verteilt keine Arbeit
+ *   - an eine FREMDE Firma: nur der Bauherrenvertreter, und nur wenn dieser
  *     Lieferant auch Zugriff auf das Projekt hat
  */
 /**
@@ -29,8 +31,28 @@ export async function pruefeZustaendigen(
   return resolveAssignee(session, projectId, raw);
 }
 
-/** Klartextname eines Zuständigen, für Protokoll und Benachrichtigung. */
-export async function assigneeDisplayName(value: string): Promise<string> {
+/**
+ * Der Firmenname eines Lieferanten, vergleichbar gemacht.
+ *
+ * Gleich wie in der Oberfläche: Gross-/Kleinschreibung und doppelte
+ * Leerzeichen zählen nicht, sonst wären "Melintec AG" und "melintec  ag"
+ * zwei Firmen. Ohne hinterlegte Firma kommt der leere Text zurück – und der
+ * gilt nie als Übereinstimmung.
+ */
+async function firmenSchluesselVon(supplierId: string): Promise<string> {
+  const { data } = await serviceClient()
+    .from('suppliers')
+    .select('firma')
+    .eq('id', supplierId)
+    .maybeSingle();
+
+  return ((data as { firma?: string | null } | null)?.firma ?? '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
+/** Klartextname eines Zuständigen, für Protokoll und Benachrichtigung. */export async function assigneeDisplayName(value: string): Promise<string> {
   const assignee = parseAssignee(value);
   if (assignee.kind === 'internal') return 'Swiss Sustainable Ventures AG';
 
@@ -100,8 +122,40 @@ export async function resolveAssignee(
   }
 
   if (session.kind === 'supplier') {
+    /**
+     * Sich selbst und den Kollegen der eigenen Firma schon.
+     *
+     * Die Regel hiess bisher schlicht "kein Lieferant". Damit konnte aber
+     * niemand eine Aufgabe für sich selbst notieren: Wer auf der Baustelle
+     * merkt, dass er noch Kabel bestellen muss, musste die Aufgabe UNS
+     * zuweisen – dann lag sie auf unserem Tisch, obwohl sie ihm gehört.
+     *
+     * Verboten bleibt, was die Regel eigentlich meinte: einer fremden Firma
+     * Arbeit zuzuschieben. Wer für sich selbst oder für den Kollegen am
+     * selben Gerüst etwas aufschreibt, verteilt keine Arbeit.
+     */
+    if (assignee.id === session.supplierId) return `supplier:${assignee.id}`;
+
+    const eigene = await firmenSchluesselVon(session.supplierId);
+    const andere = await firmenSchluesselVon(assignee.id);
+
+    // Ohne hinterlegte Firma gibt es keine Kollegen – dann bleibt es bei
+    // einem selbst. Sonst wären zwei Einzelfirmen ohne Firmennamen plötzlich
+    // dieselbe "Firma".
+    if (eigene && eigene === andere) {
+      const { data: zugriff } = await serviceClient()
+        .from('project_access')
+        .select('supplier_id')
+        .eq('project_id', projectId)
+        .eq('supplier_id', assignee.id)
+        .maybeSingle();
+
+      if (zugriff) return `supplier:${assignee.id}`;
+    }
+
     throw new ApiError(
-      'Du kannst Aufgaben nur der Swiss Sustainable Ventures AG zuweisen, nicht einem anderen Lieferanten.',
+      'Du kannst Aufgaben dir selbst, deinen Kollegen oder der Swiss '
+        + 'Sustainable Ventures AG zuweisen – nicht einer anderen Firma.',
       403,
     );
   }
